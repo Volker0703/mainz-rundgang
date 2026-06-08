@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mainz Stadtrundgang</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f5f0eb; color: #2c2c2c; }
+
+  /* Header */
+  header {
+    background: linear-gradient(135deg, #8B1A1A, #C0392B);
+    color: white; padding: 14px 20px;
+    display: flex; align-items: center; gap: 12px;
+    position: sticky; top: 0; z-index: 1000;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  header h1 { font-size: 1.1rem; font-weight: 700; }
+  header .subtitle { font-size: 0.75rem; opacity: 0.85; }
+  .logo { font-size: 1.8rem; }
+
+  /* Progress Bar */
+  .progress-bar {
+    background: #ddd; height: 4px;
+  }
+  .progress-fill {
+    background: #C0392B; height: 4px;
+    transition: width 0.4s ease;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex; background: white;
+    border-bottom: 2px solid #e0d8d0;
+    position: sticky; top: 64px; z-index: 999;
+  }
+  .tab {
+    flex: 1; padding: 12px 8px; text-align: center;
+    font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    color: #888; border-bottom: 3px solid transparent;
+    transition: all 0.2s; background: none; border-top: none;
+    border-left: none; border-right: none;
+  }
+  .tab.active { color: #8B1A1A; border-bottom-color: #8B1A1A; }
+  .tab:hover { background: #fdf5f5; }
+
+  /* Views */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* Map */
+  #map { height: calc(100vh - 120px); }
+
+  /* Station List */
+  .station-list { padding: 16px; }
+  .station-card {
+    background: white; border-radius: 12px; margin-bottom: 12px;
+    overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+    display: flex; align-items: stretch;
+  }
+  .station-card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.14); }
+  .station-card.visited { opacity: 0.6; }
+  .station-num {
+    background: #8B1A1A; color: white;
+    width: 52px; display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem; font-weight: 700; flex-shrink: 0;
+  }
+  .station-num.visited-num { background: #888; }
+  .station-info { padding: 12px 14px; flex: 1; }
+  .station-info h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 3px; }
+  .station-info p { font-size: 0.78rem; color: #666; }
+  .station-check { display: flex; align-items: center; padding: 0 14px; color: #27ae60; font-size: 1.2rem; }
+
+  /* Detail View */
+  #detail-view { background: #f5f0eb; }
+  .detail-img {
+    width: 100%; height: 200px; object-fit: cover;
+    background: #ddd;
+  }
+  .detail-img-placeholder {
+    width: 100%; height: 200px; background: linear-gradient(135deg, #c0392b22, #8b1a1a33);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 4rem;
+  }
+  .detail-content { padding: 18px; }
+  .detail-badge {
+    display: inline-block; background: #8B1A1A; color: white;
+    font-size: 0.7rem; font-weight: 700; padding: 3px 10px;
+    border-radius: 20px; margin-bottom: 8px;
+  }
+  .detail-content h2 { font-size: 1.3rem; font-weight: 800; margin-bottom: 10px; color: #1a1a1a; }
+  .detail-content p { font-size: 0.88rem; line-height: 1.65; color: #444; margin-bottom: 18px; }
+
+  /* Audio Player */
+  .audio-section {
+    background: white; border-radius: 12px; padding: 14px;
+    margin-bottom: 14px; box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+  }
+  .audio-section h4 { font-size: 0.8rem; color: #888; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .audio-placeholder {
+    background: #f0ebe5; border-radius: 8px; padding: 14px;
+    text-align: center; color: #999; font-size: 0.82rem;
+    border: 2px dashed #ddd;
+  }
+  .audio-placeholder .mic-icon { font-size: 1.8rem; margin-bottom: 4px; }
+  audio { width: 100%; border-radius: 8px; }
+
+  /* Buttons */
+  .btn-row { display: flex; gap: 10px; margin-bottom: 12px; }
+  .btn {
+    flex: 1; padding: 12px 10px; border: none; border-radius: 10px;
+    font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    text-decoration: none; text-align: center; display: flex;
+    align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: #8B1A1A; color: white; }
+  .btn-secondary { background: #2980b9; color: white; }
+  .btn-success { background: #27ae60; color: white; }
+  .btn-outline { background: white; color: #8B1A1A; border: 2px solid #8B1A1A; }
+  .btn-nav { background: #8B1A1A; color: white; padding: 14px; }
+
+  .nav-row { display: flex; gap: 10px; margin-top: 4px; }
+  .back-btn {
+    background: none; border: none; color: #8B1A1A; font-size: 0.85rem;
+    font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px;
+    padding: 14px 18px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🏛️</div>
+  <div>
+    <div class="subtitle">Entdecke die Geschichte von</div>
+    <h1>Mainz Stadtrundgang</h1>
+  </div>
+</header>
+<div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+<div class="tabs" id="main-tabs">
+  <button class="tab active" onclick="switchTab('list')">📋 Stationen</button>
+  <button class="tab" onclick="switchTab('map')">🗺️ Karte</button>
+</div>
+
+<!-- Liste -->
+<div class="view active" id="list-view">
+  <div class="station-list" id="station-list"></div>
+</div>
+
+<!-- Karte -->
+<div class="view" id="map-view">
+  <div id="map"></div>
+</div>
+
+<!-- Detail -->
+<div class="view" id="detail-view">
+  <button class="back-btn" onclick="showMain()">← Zurück zur Übersicht</button>
+  <div id="detail-img-container"></div>
+  <div class="detail-content">
+    <div class="detail-badge" id="detail-badge"></div>
+    <h2 id="detail-title"></h2>
+    <p id="detail-text"></p>
+    <div class="audio-section">
+      <h4>🎙️ Audioguide</h4>
+      <div id="audio-container"></div>
+    </div>
+    <div class="btn-row">
+      <a class="btn btn-secondary" id="gmaps-btn" target="_blank">🧭 Google Maps</a>
+      <a class="btn btn-primary" id="apple-btn" target="_blank">🍎 Apple Maps</a>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-success" id="visited-btn" onclick="markVisited()">✅ Als besucht markieren</button>
+    </div>
+    <div class="nav-row">
+      <button class="btn btn-outline" id="prev-btn" onclick="navigate(-1)">← Vorherige</button>
+      <button class="btn btn-nav" id="next-btn" onclick="navigate(1)">Nächste →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const stations = [
+  {
+    id: 0,
+    name: "Mainzer Dom",
+    badge: "Station 1 von 6",
+    emoji: "⛪",
+    lat: 49.9989, lng: 8.2739,
+    address: "Liebfrauenpl. 4, 55116 Mainz",
+    text: "Der Hohe Dom zu Mainz ist einer der bedeutendsten romanischen Kaiserdome Deutschlands. Er wurde ab 975 unter Erzbischof Willigis erbaut und nach einem Brand im Jahr 1009 fertiggestellt. Über Jahrhunderte war er die Krönungskirche der deutschen Könige und Bischöfe. Sein markantes rotes Sandsteinmauerwerk und die sechs Türme prägen bis heute die Silhouette von Mainz. Im Inneren finden sich wertvolle Bischofsgrabmäler aus dem Mittelalter.",
+    audio: null, // Hier MP3-URL eintragen, z.B. "https://example.com/dom.mp3"
+    imgUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Mainz_-_Dom_St._Martin_%28Westseite%29.jpg/800px-Mainz_-_Dom_St._Martin_%28Westseite%29.jpg"
+  },
+  {
+    id: 1,
+    name: "Marktbrunnen",
+    badge: "Station 2 von 6",
+    emoji: "⛲",
+    lat: 49.9995, lng: 8.2741,
+    address: "Korbgässchen, 55116 Mainz",
+    text: "Der Marktbrunnen vor dem Dom ist ein prächtiges Renaissancebauwerk aus dem 16. Jahrhundert. Er zählt zu den ältesten erhaltenen Monumentalbauten in Mainz und war ursprünglich ein Trinkwasserbrunnen für die Bevölkerung. Besonders bemerkenswert: Der Brunnen überstand den verheerenden Zweiten Weltkrieg nahezu unbeschadet, da er rechtzeitig ausgelagert worden war, während die umliegenden Gebäude größtenteils zerstört wurden.",
+    audio: null,
+    imgUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/Mainz_Marktbrunnen.jpg/640px-Mainz_Marktbrunnen.jpg"
+  },
+  {
+    id: 2,
+    name: "Gutenberg Museum",
+    badge: "Station 3 von 6",
+    emoji: "📖",
+    lat: 50.0038, lng: 8.2706,
+    address: "Liebfrauenpl. 5, 55116 Mainz",
+    text: "Das Gutenberg-Museum ist eines der ältesten Druckmuseen der Welt und wurde 1900 gegründet. Es widmet sich dem Leben und Werk von Johannes Gutenberg, dem Erfinder des modernen Buchdrucks mit beweglichen Lettern um 1450. Die wertvollste Attraktion: zwei original Gutenberg-Bibeln aus dem 15. Jahrhundert. Im Museum kann man erleben, wie früher gedruckt wurde – von der Herstellung der Bleilettern bis zum fertigen Druck auf einer Replik-Presse.",
+    audio: null,
+    imgUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/Gutenberg_Museum_Mainz.jpg/800px-Gutenberg_Museum_Mainz.jpg"
+  },
+  {
+    id: 3,
+    name: "Schillerplatz",
+    badge: "Station 4 von 6",
+    emoji: "🏛️",
+    lat: 49.9982, lng: 8.2675,
+    address: "Schillerplatz, 55116 Mainz",
+    text: "Der Schillerplatz ist einer der schönsten Plätze in Mainz und gilt als Herz der Mainzer Altstadt. Er ist umgeben von stattlichen Barockbauten aus dem 18. Jahrhundert, darunter das Osteiner Hof, das Bassenheimer Hof und das Erthaler Hof. Im Mittelpunkt des Platzes steht das Schiller-Denkmal von 1862. Früher war der Platz ein wichtiger Markt- und Versammlungsort; heute ist er bei Einheimischen und Touristen gleichermaßen beliebt.",
+    audio: null,
+    imgUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Schillerplatz_Mainz_2012.jpg/800px-Schillerplatz_Mainz_2012.jpg"
+  },
+  {
+    id: 4,
+    name: "Stephanskirche",
+    badge: "Station 5 von 6",
+    emoji: "🪟",
+    lat: 49.9956, lng: 8.2687,
+    address: "Kleine Weißgasse 12, 55116 Mainz",
+    text: "Die Stephanskirche ist eine gotische Kirche aus dem 14. Jahrhundert, die vor allem für ihre einzigartigen Buntglasfenster des Künstlers Marc Chagall weltberühmt ist. Chagall schuf zwischen 1978 und 1985 neun Fenster als Zeichen der deutsch-jüdischen Versöhnung nach dem Zweiten Weltkrieg. Die leuchtend blauen Glasbilder zeigen biblische Szenen und tauchen den Innenraum in ein mystisches Licht. Es sind die einzigen Kirchenfenster, die Chagall in Deutschland schuf.",
+    audio: null,
+    imgUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8e/Stephanskirche_Mainz_2012.jpg/640px-Stephanskirche_Mainz_2012.jpg"
+  },
+  {
+    id: 5,
+    name: "Kurfürstliches Schloss",
+    badge: "Station 6 von 6",
+    emoji: "🏰",
+    lat: 50.0070, lng: 8.2698,
+    address: "Peter-Altmeier-Allee 9, 55116 Mainz",
+    text: "Das Kurfürstliche Schloss am Rheinufer ist ein bedeutendes Barockschloss, das zwischen 1627 und 1678 erbaut wurde. Es diente als Residenz der Mainzer Kurfürsten und war damit das Zentrum der geistlichen und weltlichen Macht am Mittelrhein. Nach der Besetzung durch napoleonische Truppen Ende des 18. Jahrhunderts wurde es als Kaserne genutzt. Heute beherbergt es das Römisch-Germanische Zentralmuseum und den Kurfürstensaal, der für Konzerte und Veranstaltungen genutzt wird.",
+    audio: null,
+    imgUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Kurfuerstliches_Schloss_Mainz.jpg/800px-Kurfuerstliches_Schloss_Mainz.jpg"
+  }
+];
+
+let visited = new Set();
+let currentStation = 0;
+let map, markers = [];
+
+// Init station list
+function renderList() {
+  const list = document.getElementById('station-list');
+  list.innerHTML = stations.map(s => `
+    <div class="station-card ${visited.has(s.id) ? 'visited' : ''}" onclick="openDetail(${s.id})">
+      <div class="station-num ${visited.has(s.id) ? 'visited-num' : ''}">${s.id + 1}</div>
+      <div class="station-info">
+        <h3>${s.emoji} ${s.name}</h3>
+        <p>${s.address}</p>
+      </div>
+      ${visited.has(s.id) ? '<div class="station-check">✅</div>' : ''}
+    </div>
+  `).join('');
+  updateProgress();
+}
+
+function updateProgress() {
+  const pct = (visited.size / stations.length) * 100;
+  document.getElementById('progress').style.width = pct + '%';
+}
+
+// Tab switching
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('#list-view, #map-view').forEach(v => v.classList.remove('active'));
+  if (tab === 'list') {
+    document.getElementById('list-view').classList.add('active');
+    document.querySelectorAll('.tab')[0].classList.add('active');
+  } else {
+    document.getElementById('map-view').classList.add('active');
+    document.querySelectorAll('.tab')[1].classList.add('active');
+    setTimeout(() => { if(map) map.invalidateSize(); }, 100);
+  }
+}
+
+// Open detail
+function openDetail(id) {
+  currentStation = id;
+  const s = stations[id];
+  document.getElementById('main-tabs').style.display = 'none';
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('detail-view').classList.add('active');
+
+  document.getElementById('detail-badge').textContent = s.badge;
+  document.getElementById('detail-title').textContent = s.emoji + ' ' + s.name;
+  document.getElementById('detail-text').textContent = s.text;
+
+  // Image
+  const imgC = document.getElementById('detail-img-container');
+  imgC.innerHTML = `<img class="detail-img" src="${s.imgUrl}" alt="${s.name}" onerror="this.parentElement.innerHTML='<div class=\\'detail-img-placeholder\\'>${s.emoji}</div>'" />`;
+
+  // Audio
+  const audioC = document.getElementById('audio-container');
+  if (s.audio) {
+    audioC.innerHTML = `<audio controls src="${s.audio}"><source src="${s.audio}" type="audio/mpeg">Ihr Browser unterstützt kein Audio.</audio>`;
+  } else {
+    audioC.innerHTML = `<div class="audio-placeholder"><div class="mic-icon">🎙️</div><div>Hier kannst du deine MP3-Datei verlinken.<br>Trage die URL in <code>stations[${id}].audio</code> ein.</div></div>`;
+  }
+
+  // Maps links
+  const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
+  const apple = `https://maps.apple.com/?daddr=${s.lat},${s.lng}`;
+  document.getElementById('gmaps-btn').href = gmaps;
+  document.getElementById('apple-btn').href = apple;
+
+  // Visited button
+  const vBtn = document.getElementById('visited-btn');
+  vBtn.textContent = visited.has(id) ? '↩️ Als unbesucht markieren' : '✅ Als besucht markieren';
+
+  // Nav buttons
+  document.getElementById('prev-btn').style.opacity = id === 0 ? '0.3' : '1';
+  document.getElementById('next-btn').style.opacity = id === stations.length - 1 ? '0.3' : '1';
+  document.getElementById('next-btn').textContent = id === stations.length - 1 ? '🏁 Ende' : 'Nächste →';
+}
+
+function showMain() {
+  document.getElementById('main-tabs').style.display = 'flex';
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('list-view').classList.add('active');
+  document.querySelectorAll('.tab')[0].classList.add('active');
+  document.querySelectorAll('.tab')[1].classList.remove('active');
+  renderList();
+}
+
+function markVisited() {
+  if (visited.has(currentStation)) {
+    visited.delete(currentStation);
+  } else {
+    visited.add(currentStation);
+  }
+  const vBtn = document.getElementById('visited-btn');
+  vBtn.textContent = visited.has(currentStation) ? '↩️ Als unbesucht markieren' : '✅ Als besucht markieren';
+  updateProgress();
+  // update map markers
+  markers.forEach((m, i) => {
+    m.setIcon(createIcon(i));
+  });
+}
+
+function navigate(dir) {
+  const next = currentStation + dir;
+  if (next >= 0 && next < stations.length) openDetail(next);
+}
+
+// Map
+function createIcon(i) {
+  const color = visited.has(i) ? '#888' : '#8B1A1A';
+  return L.divIcon({
+    html: `<div style="background:${color};color:white;width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.4)"><span style="transform:rotate(45deg);font-weight:700;font-size:13px">${i+1}</span></div>`,
+    iconSize: [32, 32], iconAnchor: [16, 32], className: ''
+  });
+}
+
+function initMap() {
+  map = L.map('map').setView([49.9998, 8.2710], 15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  }).addTo(map);
+
+  // Draw route polyline
+  const coords = stations.map(s => [s.lat, s.lng]);
+  L.polyline(coords, { color: '#8B1A1A', weight: 3, opacity: 0.7, dashArray: '8,6' }).addTo(map);
+
+  stations.forEach((s, i) => {
+    const marker = L.marker([s.lat, s.lng], { icon: createIcon(i) }).addTo(map);
+    marker.bindPopup(`<b>${s.emoji} ${s.name}</b><br><small>${s.address}</small><br><button onclick="openDetail(${i})" style="margin-top:6px;background:#8B1A1A;color:white;border:none;padding:5px 10px;border-radius:6px;cursor:pointer">Details ansehen</button>`);
+    marker.on('click', () => marker.openPopup());
+    markers.push(marker);
+  });
+}
+
+// Start
+renderList();
+initMap();
+</script>
+</body>
+</html>
